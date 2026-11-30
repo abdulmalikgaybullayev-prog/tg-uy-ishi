@@ -1,9 +1,7 @@
 import os
-import threading
-import time
 
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, request
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 
@@ -139,27 +137,29 @@ def health_check():
     return "OK", 200
 
 
-def run_bot():
-    try:
-        bot.remove_webhook()
-    except Exception as error:
-        print(f"Webhookni o'chirishda xato: {error}", flush=True)
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    update = telebot.types.Update.de_json(request.get_data().decode("utf-8"))
+    bot.process_new_updates([update])
+    return "OK", 200
 
-    while True:
-        try:
-            bot.infinity_polling(
-                timeout=30,
-                long_polling_timeout=30,
-                allowed_updates=["message", "callback_query"],
-            )
-        except Exception as error:
-            print(f"Polling xatosi: {error}", flush=True)
-            time.sleep(5)
+
+def setup_webhook():
+    render_url = os.environ.get("RENDER_EXTERNAL_URL")
+
+    if render_url:
+        webhook_url = render_url.rstrip("/") + "/webhook"
+        bot.remove_webhook()
+        bot.set_webhook(
+            url=webhook_url,
+            allowed_updates=["message", "callback_query"],
+        )
+        print(f"Webhook ulandi: {webhook_url}", flush=True)
+
+
+setup_webhook()
 
 
 if __name__ == "__main__":
-    bot_thread = threading.Thread(target=run_bot, daemon=True)
-    bot_thread.start()
-
     port = int(os.environ.get("PORT", "10000"))
     app.run(host="0.0.0.0", port=port, debug=False)
