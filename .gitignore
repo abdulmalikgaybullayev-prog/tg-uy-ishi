@@ -1,3 +1,6 @@
 .env
-__pycachee__
-.ruff_cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ruff_cache/
